@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="天際群島 Skycrest Archipelago — 免安裝、純 Three.js 打造的 3D 滑翔翼群島探索遊戲。探索 6 座海島與 4 座浮空天空之島，收集 8 顆發光水晶，自由切換白晝、金色夕陽與星光三種天空氛圍。" />
+  <meta name="theme-color" content="#0c192c" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="天際群島 · Skycrest Archipelago" />
+  <meta property="og:description" content="純 Three.js 打造的 3D 滑翔翼探索遊戲 — 展開滑翔翼穿梭群島與 4 座浮空島嶼，收集 8 顆天際結晶。" />
+  <meta name="twitter:card" content="summary" />
+  <title>天際群島 · Skycrest Archipelago</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='sky' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%231d4ed8'/%3E%3C/linearGradient%3E%3ClinearGradient id='gem' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23a5f3fc'/%3E%3Cstop offset='50%25' stop-color='%2322d3ee'/%3E%3Cstop offset='100%25' stop-color='%230284c7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23sky)'/%3E%3Cpolygon points='32,8 41,22 32,34 23,22' fill='url(%23gem)' stroke='%23e0f2fe' stroke-width='1.5'/%3E%3Cellipse cx='32' cy='41' rx='20' ry='6' fill='%234ade80'/%3E%3Cpolygon points='14,42 50,42 38,56 26,56' fill='%23854d0e'/%3E%3Cpolygon points='20,42 44,42 36,53 28,53' fill='%23a16207'/%3E%3C/svg%3E" />
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root {
+      --glass-bg: rgba(11, 20, 38, 0.44);
+      --glass-bg-hover: rgba(18, 32, 58, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.2);
+      --glass-shadow: 0 8px 32px rgba(4, 10, 24, 0.28);
+      --text-primary: #f8fafc;
+      --text-secondary: rgba(226, 232, 240, 0.8);
+      --accent-cyan: #38bdf8;
+      --accent-emerald: #34d399;
+      --accent-amber: #fbbf24;
+      --accent-violet: #a78bfa;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0c192c;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      color: var(--text-primary);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 10;
+    }
+
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .hud-row.bottom {
+      align-items: flex-end;
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      box-shadow: var(--glass-shadow);
+    }
+
+    /* Top-left: Title + Crystal counter */
+    .brand-panel {
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .brand-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-subtitle {
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .divider-v {
+      width: 1px;
+      height: 28px;
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .crystal-counter {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.16);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-size: 14px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+    }
+
+    .crystal-counter.pulse {
+      transform: scale(1.12);
+      background: rgba(56, 189, 248, 0.36);
+    }
+
+    .crystal-icon {
+      font-size: 15px;
+      filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.75));
+    }
+
+    /* Top-right: Action pills */
+    .controls-top-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .hud-pill-btn {
+      pointer-events: auto;
+      appearance: none;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--text-primary);
+      border-radius: 999px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      box-shadow: var(--glass-shadow);
+      transition: background 0.18s ease, transform 0.15s ease, border-color 0.18s ease;
+      font-family: inherit;
+    }
+
+    .hud-pill-btn:hover {
+      background: var(--glass-bg-hover);
+      border-color: rgba(255, 255, 255, 0.36);
+      transform: translateY(-1px);
+    }
+
+    .hud-pill-btn:active {
+      transform: translateY(0);
+    }
+
+    .key-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1;
+    }
+
+    /* Bottom-left: Telemetry */
+    .telemetry-panel {
+      padding: 13px 16px;
+      min-width: 230px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .telemetry-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .telemetry-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .state-badge {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.2);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: #a7f3d0;
+      transition: all 0.2s ease;
+    }
+
+    .state-badge[data-state="gliding"] {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #bae6fd;
+    }
+
+    .state-badge[data-state="boosting"] {
+      background: rgba(251, 191, 36, 0.24);
+      border-color: rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+    }
+
+    .state-badge[data-state="airborne"] {
+      background: rgba(167, 139, 250, 0.22);
+      border-color: rgba(167, 139, 250, 0.45);
+      color: #ddd6fe;
+    }
+
+    .telemetry-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .metric-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 7px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .metric-name {
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+    }
+
+    .metric-value {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .boost-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .boost-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .boost-track {
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      overflow: hidden;
+    }
+
+    .boost-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #34d399 55%, #fbbf24 100%);
+      transition: width 0.08s linear;
+    }
+
+    /* Bottom-right: Controls legend */
+    .legend-panel {
+      padding: 11px 14px;
+      display: grid;
+      grid-template-columns: repeat(2, auto);
+      gap: 6px 14px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+
+    .legend-item .key-badge {
+      font-size: 10px;
+      height: 19px;
+      min-width: 19px;
+    }
+
+    /* Floating toast for crystal pickup */
+    .pickup-toast {
+      position: fixed;
+      top: 82px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+      z-index: 20;
+      white-space: nowrap;
+    }
+
+    .pickup-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Victory overlay */
+    .victory-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(6, 12, 24, 0.42);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+      z-index: 30;
+    }
+
+    .victory-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .victory-card {
+      padding: 30px 36px;
+      max-width: 420px;
+      width: calc(100% - 32px);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(12, 22, 42, 0.72);
+    }
+
+    .victory-emblem {
+      font-size: 42px;
+      filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.75));
+    }
+
+    .victory-title {
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .victory-desc {
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    .victory-btn {
+      margin-top: 6px;
+      appearance: none;
+      border: 1px solid rgba(56, 189, 248, 0.6);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.88), rgba(14, 165, 233, 0.88));
+      color: #082f49;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      padding: 11px 24px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(56, 189, 248, 0.35);
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .victory-btn:hover {
+      transform: translateY(-1px) scale(1.02);
+      filter: brightness(1.08);
+    }
+
+    @media (max-width: 760px) {
+      .hud-layer {
+        padding: 12px;
+      }
+      .brand-panel {
+        padding: 9px 12px;
+        gap: 10px;
+      }
+      .brand-subtitle {
+        display: none;
+      }
+      .legend-panel {
+        display: none;
+      }
+      .telemetry-panel {
+        min-width: 195px;
+        padding: 10px 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="天際群島 3D 場景"></div>
+
+  <div class="hud-layer">
+    <!-- Top Row -->
+    <div class="hud-row top">
+      <div class="glass-panel brand-panel">
+        <div class="brand-title-group">
+          <div class="brand-title">天際群島 · Skycrest Archipelago</div>
+          <div class="brand-subtitle">Floating Islands Glider Explorer</div>
+        </div>
+        <div class="divider-v"></div>
+        <div id="hud-crystal-pill" class="crystal-counter" title="已收集天際結晶">
+          <span class="crystal-icon">💎</span>
+          <span id="hud-crystal-count">0 / 8</span>
+        </div>
+      </div>
+
+      <div class="controls-top-right">
+        <button id="btn-sky" class="hud-pill-btn" type="button" title="切換天空預設 (T)">
+          <span class="key-badge">T</span>
+          <span id="hud-sky-icon">☀️</span>
+          <span id="hud-sky-label">Daylight / 白晝</span>
+        </button>
+
+        <button id="btn-camera" class="hud-pill-btn" type="button" title="切換鏡頭模式 (C)">
+          <span class="key-badge">C</span>
+          <span>🎥</span>
+          <span id="hud-camera-label">Chase</span>
+        </button>
+
+        <button id="btn-mute" class="hud-pill-btn" type="button" title="切換靜音 (M)" aria-label="Toggle Sound">
+          <span class="key-badge">M</span>
+          <span id="hud-mute-icon">🔊</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Row -->
+    <div class="hud-row bottom">
+      <div class="glass-panel telemetry-panel">
+        <div class="telemetry-header">
+          <span class="telemetry-label">Flight Telemetry</span>
+          <span id="hud-state" class="state-badge" data-state="grounded">Grounded</span>
+        </div>
+        <div class="telemetry-metrics">
+          <div class="metric-box">
+            <span class="metric-name">Altitude</span>
+            <span id="hud-altitude" class="metric-value">0.0 m</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-name">Speed</span>
+            <span id="hud-speed" class="metric-value">0.0 m/s</span>
+          </div>
+        </div>
+        <div class="boost-row">
+          <div class="boost-meta">
+            <span>Boost Energy</span>
+            <span id="hud-boost-val">100%</span>
+          </div>
+          <div class="boost-track">
+            <div id="hud-boost-bar" class="boost-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="glass-panel legend-panel">
+        <div class="legend-item"><span class="key-badge">WASD / 方向鍵</span><span>移動</span></div>
+        <div class="legend-item"><span class="key-badge">Space</span><span>跳躍 / 滑翔</span></div>
+        <div class="legend-item"><span class="key-badge">Shift</span><span>加速</span></div>
+        <div class="legend-item"><span class="key-badge">T</span><span>切換天空</span></div>
+        <div class="legend-item"><span class="key-badge">C</span><span>切換鏡頭</span></div>
+        <div class="legend-item"><span class="key-badge">M</span><span>靜音</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pickup-toast" class="glass-panel pickup-toast"></div>
+
+  <div id="victory-overlay" class="victory-overlay" role="dialog" aria-modal="true" aria-labelledby="victory-heading">
+    <div class="glass-panel victory-card">
+      <div class="victory-emblem">💎✨</div>
+      <h2 id="victory-heading" class="victory-title">天際群島全制霸！</h2>
+      <p class="victory-desc">
+        你已收集全部 8 顆天際結晶，征服了群島與浮空島嶼！<br />
+        All 8 Skycrest Crystals collected!
+      </p>
+      <button id="btn-play-again" class="victory-btn" type="button">Play Again / 再玩一次</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
